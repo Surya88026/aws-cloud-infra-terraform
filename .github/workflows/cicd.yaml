@@ -1,0 +1,109 @@
+name: Terraform CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Terraform operation to run
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
+        required: true
+        default: plan
+      confirm_destroy:
+        description: Enter DESTROY to confirm a Terraform destroy
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate and scan Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Initialize without backend
+        run: terraform init -backend=false -input=false -no-color
+
+      - name: Validate configuration
+        run: terraform validate -no-color
+
+      - name: Scan Terraform configuration with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+      - name: Scan for leaked secrets
+        uses: gitleaks/gitleaks-action@v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  terraform:
+    name: Terraform ${{ inputs.operation }}
+    needs: validate
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.operation == 'plan' || inputs.operation == 'apply' || inputs.operation == 'destroy')
+    runs-on: ubuntu-latest
+    
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+    steps:
+      - name: Require destroy confirmation
+        if: inputs.operation == 'destroy' && inputs.confirm_destroy != 'DESTROY'
+        run: |
+          echo "Set confirm_destroy to DESTROY to run a Terraform destroy." >&2
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.GITHUBACTIONS_TERRAFORM_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Initialize Terraform
+        run: terraform init -input=false -no-color
+
+      - name: Create Terraform plan
+        if: inputs.operation != 'destroy'
+        run: terraform plan -input=false -no-color -out=tfplan
+
+      - name: Apply Terraform plan
+        if: inputs.operation == 'apply'
+        run: terraform apply -input=false -no-color -auto-approve tfplan
+
+      - name: Destroy Terraform-managed infrastructure
+        if: inputs.operation == 'destroy' && inputs.confirm_destroy == 'DESTROY'
+        run: terraform destroy -input=false -no-color -auto-approve

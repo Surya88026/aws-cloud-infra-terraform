@@ -11,6 +11,14 @@ terraform {
       version = "~> 3.0"
     }
   }
+
+  backend "s3" {
+    bucket = "terraform-infra-state-2026-prod-1"
+    key = "terraform-infra-state-2026-prod-1/terraform.tfstate"
+    region = "us-east-1"
+    encrypt = true
+    use_lockfile = true
+  }
 }
 
 provider "aws" {
