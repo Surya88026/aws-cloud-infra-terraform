@@ -141,4 +141,19 @@ resource "aws_instance" "my_ec2" {
   vpc_security_group_ids = [aws_security_group.allow_tls.id]
   iam_instance_profile   = aws_iam_instance_profile.my_profile.name
   depends_on             = [aws_internet_gateway.igw]
+
+  root_block_device {
+    volume_type = "gp3"
+    volume_size = 8
+    encrypted = true
+    delete_on_termination = true
+  }
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required" # Enforces IMDSv2
+    http_put_response_hop_limit = 1          # Use 2 or higher if running containers (e.g., ECS/EKS)
+  }
+  tags = {
+    Name = "ZeroTrust-EC2"
+  }
 }

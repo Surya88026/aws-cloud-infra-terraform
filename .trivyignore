@@ -1,0 +1,6 @@
+# Risk Acceptance (v1 Testing Phase)
+# Reason: Unrestricted outbound HTTPS (443) is required in v1 to pull OS updates and Docker images without NAT Gateway/VPC Endpoints. Will be restricted in v2.
+AWS-0104
+
+# Reason: Public IP association on subnet is required for v1 smoke testing to avoid NAT Gateway costs (~$32/mo). Will be migrated to a private subnet with AWS SSM Session Manager in v2.
+AWS-0164
