@@ -143,9 +143,9 @@ resource "aws_instance" "my_ec2" {
   depends_on             = [aws_internet_gateway.igw]
 
   root_block_device {
-    volume_type = "gp3"
-    volume_size = 8
-    encrypted = true
+    volume_type           = "gp3"
+    volume_size           = 8
+    encrypted             = true
     delete_on_termination = true
   }
   metadata_options {
