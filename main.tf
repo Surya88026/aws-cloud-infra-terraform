@@ -50,30 +50,57 @@ resource "aws_route_table_association" "main_subnet_route_table_association" {
   route_table_id = aws_route_table.main_subnet_route_table.id
 }
 
-resource "aws_security_group" "allow_tls" {
-  name        = "allow-tls-traffic"
-  description = "Allow only TLS traffic from our VPC subnets and no normal HTTP"
+resource "aws_security_group" "sg" {
+  name        = "my-security-group"
+  description = "security group for myec2"
   vpc_id      = aws_vpc.main.id
 
   tags = {
-    Name = "allow-tls"
+    Name = "my-security-group"
   }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "allow_tls_ipv4_ingress" {
-  security_group_id = aws_security_group.allow_tls.id
-  cidr_ipv4         = aws_vpc.main.cidr_block
+resource "aws_vpc_security_group_ingress_rule" "allow_ipv4_ingress_80" {
+  security_group_id = aws_security_group.sg.id
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 80
+  ip_protocol       = "tcp"
+  to_port           = 80
+}
+resource "aws_vpc_security_group_ingress_rule" "allow_ipv4_ingress_443" {
+  security_group_id = aws_security_group.sg.id
+  cidr_ipv4         = "0.0.0.0/0"
   from_port         = 443
   ip_protocol       = "tcp"
   to_port           = 443
 }
-
-resource "aws_vpc_security_group_egress_rule" "allow_tls_ipv4_egress" {
-  security_group_id = aws_security_group.allow_tls.id
+resource "aws_vpc_security_group_egress_rule" "allow_ipv4_egress_443" {
+  security_group_id = aws_security_group.sg.id
   cidr_ipv4         = "0.0.0.0/0"
   from_port         = 443
   to_port           = 443
   ip_protocol       = "tcp"
+}
+resource "aws_vpc_security_group_egress_rule" "allow_ipv4_egress_80" {
+  security_group_id = aws_security_group.sg.id
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 80
+  to_port           = 80
+  ip_protocol       = "tcp"
+}
+resource "aws_vpc_security_group_egress_rule" "allow_ipv4_egress_53_tcp" {
+  security_group_id = aws_security_group.sg.id
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 53
+  to_port           = 53
+  ip_protocol       = "tcp"
+}
+resource "aws_vpc_security_group_egress_rule" "allow_ipv4_egress_53_udp" {
+  security_group_id = aws_security_group.sg.id
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 53
+  to_port           = 53
+  ip_protocol       = "udp"
 }
 
 resource "aws_iam_role" "ec2-role" {
@@ -137,18 +164,16 @@ data "aws_ami" "ubuntu" {
 resource "aws_eip" "my_ec2_eip" {
   instance = aws_instance.my_ec2.id
   domain = "vpc"
+  depends_on = [ aws_internet_gateway.igw ]
 }
 
-resource "aws_eip_association" "eip_assoc" {
-  instance_id = aws_instance.my_ec2.id
-  allocation_id = aws_eip.my_ec2_eip.id
-}
+
 
 resource "aws_instance" "my_ec2" {
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = "t2.micro"
   subnet_id              = aws_subnet.public_subnet.id
-  vpc_security_group_ids = [aws_security_group.allow_tls.id]
+  vpc_security_group_ids = [aws_security_group.sg.id]
   iam_instance_profile   = aws_iam_instance_profile.my_profile.name
   depends_on             = [aws_internet_gateway.igw]
 
