@@ -15,5 +15,5 @@ output "instance_public_ip" {
 
 output "ec_public_ip" {
   description = "Elastic ip of ZeroTrust-EC2"
-  value = aws_eip.my_ec2_eip.public_ip
+  value       = aws_eip.my_ec2_eip.public_ip
 }
