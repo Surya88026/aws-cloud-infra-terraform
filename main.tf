@@ -161,11 +161,7 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-resource "aws_eip" "my_ec2_eip" {
-  instance   = aws_instance.my_ec2.id
-  domain     = "vpc"
-  depends_on = [aws_internet_gateway.igw]
-}
+
 
 
 

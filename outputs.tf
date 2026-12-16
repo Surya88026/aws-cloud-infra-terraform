@@ -13,7 +13,3 @@ output "instance_public_ip" {
 #   value       = aws_ssm_parameter.db_password.name
 # }
 
-output "ec_public_ip" {
-  description = "Elastic ip of ZeroTrust-EC2"
-  value       = aws_eip.my_ec2_eip.public_ip
-}
